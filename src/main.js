@@ -1968,6 +1968,14 @@ const FCT={
  'int.b':['Why would you throw that?','{qb}, what did you see there?','Right to the other team. Wonderful.','That was into triple coverage.','You cannot throw that ball. You just cannot.','Run the ball, please, I am begging.','Killed a good drive.','That is a freshman mistake.','He never saw {p}.','We keep beating ourselves.','Somebody hide the ball from {qb} for a series.','Tipped or not, that is ours to protect.','Protect the football. Rule one.','Bad decision, worse timing.','There goes the drive.','I said run it. I said it out loud.'],
  'fum.g':['FUMBLE! We got it!','Ball is out and it is OURS.','Stripped him clean!','Great hustle to fall on that.','That is what punching at the ball gets you.','Defense makes the play again.','Thank you for the football, {o}.','Turnover! This crowd is going wild.','Pile cleared and our guy had it.','They put it on the ground and we pounced.','Huge. Just huge.','Hat on the ball. Textbook.'],
  'fum.b':['Hold onto the ball!','Two hands. TWO HANDS.','You cannot put it on the ground there.','Fumble. Of course it is.','High and tight, son. High and tight.','That is a drive killer.','Ball security drills all week, I hope.','We are giving this game away.','He was down! He was down, right?','Carry it like it is your little sister.','Turnovers are going to cost us this one.','Unforced. That hurts the most.'],
+ 'esc.g':['HOW DID HE GET OUT OF THAT','Houdini! Pure Houdini.','{p} just made three guys look silly.','That should have been a sack. It was not.','Escape artist.','Did you SEE that?','{qb} is a magician.','He was dead to rights and just walked out of it.','That is a heisman moment right there.'],
+ 'esc.b':['How was that not a sack?','Get him down! He is RIGHT THERE.','He slipped away again.','Wrap up! Wrap UP!','Somebody please tackle the quarterback.','We had him. We HAD him.','I cannot watch this.','That is a missed sack that costs us.'],
+ 'dl.g':['{p} is a problem for them.','Get that guy a contract.','Their line has no answer for {p}.','Defensive line is eating today.','Swim move! Beautiful.','{p} lives in the backfield now.','That is why we recruited him.','Wreaking havoc. Love it.','Somebody block him. Anybody.'],
+ 'dl.b':['Block him! Anybody!','{p} is eating our line alive.','Our tackle got beat clean again.','We cannot run with this front in our face.','That is going to be a long afternoon.','Hold the block. That is all I ask.','Why is he always free?','Just get a hand on him.'],
+ 'bat.g':['Great hands up, big fella.','Batted at the line! Love that.','That is a smart rush.','Hands up! Taught since peewee.','Big man got a mitt on it.','Swatted! No sir.'],
+ 'bat.b':['Our QB cannot see over that line.','Batted again. Throw it around them.','Gotta get the ball up higher.','Tall guys everywhere out there.','Nope. Swatted.','Hands in the air and still nobody blocked him.'],
+ 'jk.g':['Make him miss!','Ankles broken. Somebody call a doctor.','Nobody can tackle {p} today.','That is a SportsCenter play.','What a play!','Did he really just do that?','Wow. Just wow.','Sheer talent.','Run, {p}, run!'],
+ 'jk.b':['Tackle him! TACKLE HIM!','Missed tackle again. Unreal.','Wrap up, people.','Who was supposed to be there?','Embarrassing tackling.','That is a highlight reel, and we are on the wrong end of it.','Arm tackles do not work.','Fundamentals, fellas.'],
  'sack.g':['SACK!','{p} got home!','{p} is living in their backfield.','Their line cannot block {p}.','Pressure all day.','Get him on the ground! Yes!','QB never had a chance.','That is a drive wrecker.','{p} wanted that one bad.','Coverage sack. Everybody did their job.','Their QB is seeing ghosts now.','Big fella got there in a hurry.'],
  'sack.b':['Block somebody. Please.','{qb} had no time at all.','Our line is getting whipped.','Throw it away! Just throw it away!','That is on the tackle. Got beat clean.','He is going to get hurt back there.','Nobody picked up {p}?','Hold onto it any longer and you can pay rent back there.','Line play is losing us this game.','Get the ball out quicker.'],
  'big.g':['{p} for {y}!','What a play by {p}.','{y} yards just like that.','{p} is cooking.','They cannot stay with {p}.','Chunk play. We needed that.','That is a grown man play.','{qb} dropped that in a bucket.','Broke it wide open for {y}.','That woke everybody up.','Great call, better execution.','{p} had room and used all of it.','Now we are moving.','Move those chains!','Explosive. Finally.','{y} more where that came from.'],
@@ -2112,6 +2120,8 @@ function fcClass(t,k){
   if(/^Rain coming|^Snow falling|^Wind swirling/.test(t))return {k:'wx',pr:2};
   if(/^Senior Day/.test(t))return {k:'sr',pr:2};
   if(k==='k')return null;
+  if(k==='wow'&&G.last&&G.last.wow&&G.last.side){const w=G.last.wow,of=G.last.side,g=w==='esc'?'esc':w==='bat'?'bat':['tfl','stuff','strip'].includes(w)?'dl':'jk',def=g==='bat'||g==='dl',nn=nm[def?0:Math.min(nm.length-1,1)]||nm[0];
+    return {k:'wow',w:g,s:def?other(of):of,p:nn?L(nn):undefined,pr:3}}
   const o=fcNameSide(t);if(!o)return null;
   if(/Turnover on downs/.test(t))return {k:'stop4',s:other(o),pr:5};
   if((m=/sacked by (.+?) for a loss/.exec(t)))return {k:'sack',s:other(o),p:L(m[1]),pr:3};
@@ -2156,6 +2166,7 @@ function fcReact(e,lite){
     case 'onrec':fcSys('ONSIDE KICK RECOVERED · '+A,true);fcMany(s,'onrec.g',n(2,3),e,5);fcMany(o,'onrec.b',n(1,2),e,4);break;
     case 'onfail':fcSay(s,'onfail.g',e,3);fcSay(o,'onfail.b',e,3);break;
     case 'stop4':fcSys('Turnover on downs · '+A+' ball');fcMany(s,'stop4.g',n(2,3),e,5);fcMany(o,'stop4.b',n(1,2),e,4);if(!lite&&R()<.3)fcSay(o,'ref',e,2);break;
+    case 'wow':fcMany(s,e.w+'.g',n(1,2),e,4);if(lite||R()<.8)fcMany(o,e.w+'.b',n(1,2),e,3);break;
     case 'sack':fcSay(s,'sack.g',e,3);if(R()<.55)fcSay(o,'sack.b',e,2);if(R()<.12)fcSay(o,'ref',e,1);break;
     case 'big':fcMany(s,'big.g',n(1,2),e,3);if(R()<.6)fcSay(o,'big.b',e,2);break;
     case 'stuff':if(R()<.3)fcSay(s,'stuff.g',e,1);break;
@@ -3833,7 +3844,7 @@ function buildPlay(side,pk,dc){
   const ps=R()<.5?-1:1;P.ps=ps;
   for(const n of OLN){const [x,dy]=sp[n];P.paths[n]=P.isRun?[[0,x,los+dy],[.5,x+ps*.4,los+dy+1],[3,x+ps*.8,los+dy+1.6]]:[[0,x,los+dy],[.45,x,los+dy-1.1],[4,x,los+dy-1.5]]}
   if(P.isRun)buildRun(P);else buildPass(P);
-  assignD(P);
+  assignD(P);if(P.isRun)wowRun(P.run,P);
   return P;
 }
 function runRoll(side,pk,dc){
@@ -3942,6 +3953,7 @@ function buildPass(P){
   }
   P.tp=clamp(DC[dc].tp+e*.12+gauss()*.3+((drop==='pa'||drop==='boot')?.3:0)+(drop==='screen'?.5:0)+(drop==='sprint'?.25:0)+(drop==='flea'?1:0),1.25,5);
   P.ts=P.tp+.8;
+  if(R()<.12+.32*qbMob(P.side))P.esc={mode:R()<.55?'throw':'run'};
 }
 function assignD(P){
   const dsp=dspots(P.dc,P.bx,P.spots);P.dsp=dsp;
@@ -3977,7 +3989,8 @@ function catchSkill(P,slot){
   else{const t=team(tid);if(t.star&&t.star.pos==='WR'&&slot==='X')b+=.05;if(t.star&&t.star.pos==='QB')b+=.03}
   return b;
 }
-function throwRes(P,i,t){
+function throwRes(P,i,t){return wowThrow(P,throwRes0(P,i,t))}
+function throwRes0(P,i,t){
   const r=P.recv[i],qp=samp(P.paths.QB,t),pres=t>P.tp;
   let tc=t+.4,cp;
   for(let k=0;k<3;k++){cp=samp(r.path,tc);tc=t+.25+Math.hypot(cp[0]-qp[0],cp[1]-qp[1])/26}
@@ -4002,11 +4015,41 @@ function throwRes(P,i,t){
   }
   return {...base,kind:'inc'};
 }
-function sackRes(P){const lost=R()<.05;return {kind:'sack',yds:-ri(4,9),lost,scoop:lost&&R()<.12,by:P.sacker}}
-function scrRes(P,t){
-  const e=effE(P.side,true);let m=3.4+e*.5+((P.dc==='c1'||P.dc==='c0')?2.5:0)+(P.dc==='prev'?2:0)-(t>P.tp?1.2:0);
-  let y=Math.round(m+gauss()*3.6);if(R()<.06)y+=ri(10,35);if(P.dc==='spy')y=Math.min(y-2,6);y=Math.max(y,-3);
-  return {kind:'scr',yds:y,oob:y>4&&R()<oobRate(P.side,'scr')};
+function sackRes(P){const fumb=R()<.09,rec=fumb&&R()<.45,lost=fumb&&!rec;return {kind:'sack',yds:-ri(4,9),lost,scoop:lost&&R()<.12,by:P.sacker,...(fumb?{strip:1,wow:'strip',recOff:rec}:{})}}
+/* ---- highlight plays: decided here so the sim and headless games get them too ---- */
+function qbMob(side){return .2+(hashS(nmS(side,'QB')+':mob')%1000)/1000*.8}
+function escPick(P,t){let bi=-1,bo=-9;P.recv.forEach((r,i)=>{if(r.c==='screen'||r.c==='hail')return;const o=openAt(r,t);if(o>bo){bo=o;bi=i}});return bi}
+/* the rusher gets home, the quarterback slips him and throws on the run or takes off */
+function escRes(P){
+  const t=P.tp+.55;let r=null;
+  if(P.esc.mode==='throw'){const i=escPick(P,t);if(i>=0){r=throwRes0(P,i,t);if(r.kind==='int'&&R()<.92)r=null;else{r.wow='esc'}}}
+  if(!r){r=scrRes(P,t,1)}
+  r.escBy=P.sacker;return r;
+}
+function wowThrow(P,r){
+  const rc=P.recv[r.i];if(!rc||rc.c==='screen'||rc.c==='hail'||r.wow)return r;
+  const dl=rushersOf(P.dc).filter(s=>s[0]==='D');
+  if(dl.length&&((r.kind==='inc'&&!r.away&&R()<.045)||(r.kind==='comp'&&!r.oob&&r.air<=9&&R()<.012))){
+    const bat=pick(dl);
+    if(R()<.07){const z=['LB1','LB2','LB3','SS','FS'].filter(s=>P.dsp[s]);return {...r,kind:'int',ret:ri(0,14),six:false,by:pick(z),air:ri(0,2),cx:clamp(P.dsp[bat][0],2,51),cy:P.los+ri(2,3),tc:r.t+1,tip:1,bat,wow:'bat'}}
+    return {...r,kind:'inc',yds:0,tc:r.t+.4,bat,wow:'bat',cx:clamp(P.dsp[bat][0],2,51),cy:P.los+1}
+  }
+  if(r.kind==='comp'&&r.oob&&R()<.3)r.wow='toe';
+  else if(r.kind==='comp'&&r.yds-r.air>=12&&R()<.4)r.wow='brk';
+  return r;
+}
+/* run highlights: flag a share of the losses and breakaways, and name the lineman who made the play */
+function wowRun(r,P){
+  if(r.kind!=='run'||P.pk==='sneak'||r.c==='FB'&&r.yds>0&&r.yds<5)return;
+  const y=r.yds;
+  if(y<=-2&&R()<.5)r.wow='tfl';else if(y<=0&&y>=-1&&R()<.1&&r.c!=='QB')r.wow='stuff';
+  else if(r.c==='QB'&&y>=15&&R()<.85)r.wow='qbrun';else if(y>=12&&R()<.4)r.wow='brk';
+  if(r.wow==='tfl'||r.wow==='stuff'){const hx=clamp(P.bx+P.ps*PB[P.pk].run.hole,2,51.3);let bd=1e9;for(const s of ['DE1','DT1','DT2','DE2']){if(!P.dsp[s])continue;const d=Math.abs(P.dsp[s][0]-hx);if(d<bd){bd=d;r.by=s}}if(!r.by)delete r.wow}
+}
+function scrRes(P,t,esc){
+  const e=effE(P.side,true),mb=qbMob(P.side);let m=3.4+e*.5+((P.dc==='c1'||P.dc==='c0')?2.5:0)+(P.dc==='prev'?2:0)-(t>P.tp&&!esc?1.2:0)+(mb-.6)*1.5+(esc?1.6:0);
+  let y=Math.round(m+gauss()*3.6);if(R()<.06+mb*.07+(esc?.05:0))y+=ri(10,35);if(P.dc==='spy')y=Math.min(y-2,6);y=Math.max(y,esc?0:-3);
+  return {kind:'scr',yds:y,wow:esc?'esc':y>=15?'jk':undefined,oob:y>4&&R()<oobRate(P.side,'scr')};
 }
 /* each play's designed first read gets a bump, so the QB throws what the play is built for */
 const PRI={rpo:{s:'X',b:4},sprint:{s:'Z',b:3},texas:{s:'RB',b:4.5},tescreen:{s:'TE',b:10},yankee:{s:'Z',b:3},switchv:{s:'S',b:3},flea:{s:'X',b:4},screen:{s:'RB',b:11},bubble:{s:'S',b:8},tunnel:{s:'X',b:10},stick:{s:'TE',b:3},slants:{s:'X',b:2},mesh:{s:'S',b:3},curlflat:{s:'S',b:2.5},smash:{s:'S',b:2},sail:{s:'S',b:3},boot:{s:'TE',b:2},verts:{s:'S',b:2},pashot:{s:'X',b:2},dagger:{s:'X',b:3},wheel:{s:'RB',b:4},levels:{s:'X',b:2},ycross:{s:'TE',b:4},fade:{s:'X',b:1},shallow:{s:'S',b:3},sluggo:{s:'X',b:3},hitchseam:{s:'S',b:3}};
@@ -4032,13 +4075,13 @@ function autoThrow(P,noise){
     }
   }
   if(!best)return {sack:1,t:P.ts};
-  if(best.v<1.2)return R()<.5?{scr:1,t:Math.min(P.tp+.15,P.ts-.1)}:{away:1,t:Math.min(P.tp,P.ts-.15)};
+  if(best.v<1.2||(best.v<3&&qbMob(P.side)>.65&&R()<.3))return R()<(best.v<1.2?.5:1)?{scr:1,t:Math.min(P.tp+.15,P.ts-.1)}:{away:1,t:Math.min(P.tp,P.ts-.15)};
   return best;
 }
 function resolveQuick(P,noise){
   if(P.isRun)return P.run;
   const a=autoThrow(P,noise);
-  if(a.sack)return sackRes(P);
+  if(a.sack)return P.esc?escRes(P):sackRes(P);
   if(a.scr)return scrRes(P,a.t);
   if(a.away)return {kind:'inc',away:1};
   return throwRes(P,a.i,a.t);
@@ -4052,6 +4095,26 @@ function gradeCall(pk,dc){
   return g;
 }
 
+
+const WOWT={
+ escC:['{d} is in the backfield, but {q} spins out of it and finds {rc} for {y}!','{q} slips {d}\'s grasp and throws it on the run to {rc} for {y}!','Sack avoided! {q} ducks {d} and hits {rc} for {y}.','How did he get away from {d}? {q} escapes and finds {rc} for {y}!','{d} had him! {q} sidesteps the rush and fires to {rc}, good for {y}.','{q} wriggles out of the sack and finds {rc} for {y}!'],
+ escI:['{d} had him dead to rights, but {q} slips away and the throw to {rc} falls incomplete.','{q} escapes {d} and throws it away on the run.','{q} wriggles free of {d} and heaves it toward {rc}. Incomplete.','{q} dodges the sack and lets it fly, but {rc} cannot bring it in.'],
+ escS:['{q} slips past {d} and takes off! {y} yards before he is run down!','{q} spins out of the sack and scrambles for {y}!','{d} gets a hand on him, {q} breaks it and runs for {y}!','{q} somehow escapes {d} and picks up {y} on the ground.'],
+ escS0:['{q} dodges {d} and scrambles, but there is nowhere to go. {yy}.','{q} avoids the sack, but there is not much to run for. {yy}.'],
+ escB:['{q} escapes the sack and BREAKS FREE for {y} yards!','{d} had him and missed! {q} is off to the races, {y} yards!','Unbelievable. {q} slips {d} and takes it {y} yards!'],
+ jk:['{q} takes off and makes a man miss! {y} yards!','{q} breaks the pocket and jukes his way for {y}!','{q} scrambles, cuts back, and he is GONE for {y} yards!','Nobody can catch {q}. Scramble for {y}!'],
+ qbrun:['{q} keeps it, makes a defender miss, and picks up {y}!','{q} tucks it and goes. Juke in the open field, {y} yards!','{q} pulls it down and darts for {y}! Missed tackle!'],
+ brkR:['{w} bounces off a tackle and rumbles for {y}!','{w} breaks a tackle and is off for {y} yards!','Nobody wants to wrap up {w}. Broken tackle, {y} yards!','{w} shakes a defender in the hole and picks up {y}!'],
+ brkP:['{q} finds {rc}, who shakes a tackler and takes it {y} yards!','{rc} breaks a tackle after the catch, {y} yards!','{rc} makes the first man miss and goes for {y}!'],
+ toe:['{rc} drags both toes in bounds for {y}! What a catch!','Toe tap along the sideline! {q} to {rc} for {y}.','{rc} keeps his feet in and pulls it down at the boundary, {y} yards.','Great sideline catch by {rc}, {y} yards.'],
+ tfl:['{d} beats his man clean with a swim move and drops {w} for a loss of {n}!','{d} spins off the block and buries {w} for a loss of {n}!','{d} lives in the backfield. {w} loses {n}.','{d} shoots the gap and stops {w} behind the line, loss of {n}!','{d} bull rushes his blocker into the backfield and drags down {w} for a loss of {n}.','{d} rips through the line and {w} never had a chance. Loss of {n}!'],
+ stuff:['{d} stands up his blocker and {w} goes nowhere. {g}.','{d} blows up the play in the backfield. {g}.','{d} eats up the blocker and {w} has no room. {g}.'],
+ bat:['{d} gets a hand up and bats it down at the line!','{q} lets it go and {d} swats it away at the line!','Batted at the line by {d}! Incomplete.','{d} leaps and knocks it down!'],
+ stripO:['{d} sacks {q} and the ball is out! {O} falls on it for a loss of {n}.','{q} is sacked by {d} and coughs it up, but {O} recovers it, loss of {n}.','{d} gets there and knocks it loose, but {O} pounces on it. Loss of {n}.'],
+ stripD:['{q} is strip-sacked by {d}! {A} recovers.','{d} blows past the tackle, and {q} is strip-sacked! {A} recovers.','{d} swats the ball out! {q} is strip-sacked and {A} recovers.','{q} is strip-sacked! {d} knocks it loose and {A} recovers.'],
+ stripT:['{q} is strip-sacked by {d}, and {A} scoops it up and SCORES!','{d} knocks it loose, and {A} scoops it up and SCORES!']
+};
+function wowTxt(key,v){let t=pick(WOWT[key]);for(const k in v)t=t.split('{'+k+'}').join(v[k]);return t}
 /* ---- applying results ---- */
 function applyResult(side,pk,dc,r){
   const opp=other(side),D=G.box[side],qb=nmS(side,'QB'),isU=side==='u';
@@ -4060,22 +4123,23 @@ function applyResult(side,pk,dc,r){
   if(cat)G.calls.push({side,call:cat});
   G.drive.n++;
   const grade=cat&&dc?gradeCall(pk,dc):null;
-  const setL=(t,cls='')=>{G.last={side,pk,dc,txt:t,cls,grade}};
+  const setL=(t,cls='')=>{G.last={side,pk,dc,txt:t,cls,grade,wow:r.wow||null}};
   if(r.ex!=null)G.bx=clamp(r.ex,HASHL,HASHR);else if(r.kind!=='inc'&&r.kind!=='spike'&&r.kind!=='kneel')G.bx=clamp(MID+gauss()*6,HASHL,HASHR);
   let y=r.yds||0,txt='';
   if(r.kind==='int'){
     tick(6);D.to++;mo(opp,30);flash('PICKED OFF',opp);
     if(isU){G.st.qb.att++;G.st.qb.int++}
     const by=nmS(opp,r.by||'FS');
-    if(r.six){txt=qb+' is picked off by '+by+', and he takes it the distance!';setL(txt,'to');log(txt,'to');touchdown(opp);return}
+    if(r.six){txt=qb+' is picked off by '+by+', and he takes it the distance!'+(r.tip?' It was tipped at the line by '+nmS(opp,r.bat)+'.':'');setL(txt,'to');log(txt,'to');touchdown(opp);return}
     const cy=G.ball+r.air;let nb=cy>=100&&r.ret<cy-99?20:clamp(100-cy+r.ret,1,99);
-    txt=qb+' is INTERCEPTED by '+by+(r.ret>5?', returned '+r.ret+' yards':'')+'.';setL(txt,'to');log(txt,'to');changePoss(opp,nb);return;
+    txt=qb+' is INTERCEPTED by '+by+(r.ret>5?', returned '+r.ret+' yards':'')+'.'+(r.tip?' It was tipped at the line by '+nmS(opp,r.bat)+'.':'');setL(txt,'to');log(txt,'to');changePoss(opp,nb);return;
   }
   if(r.kind==='fum'||(r.kind==='sack'&&r.lost)){
     tick(6);D.to++;mo(opp,28);flash('FUMBLE',opp);
     const spot=clamp(G.ball+y,1,99);
-    txt=r.kind==='sack'?qb+' is strip-sacked by '+nmS(opp,r.by)+'. '+abbrOf(opp)+' recovers.':nmS(side,r.c||'RB')+' FUMBLES. '+abbrOf(opp)+' recovers.';
-    if(r.scoop){txt=(r.kind==='sack'?qb+' is strip-sacked':nmS(side,r.c||'RB')+' FUMBLES')+', and '+abbrOf(opp)+' scoops it up and SCORES!';setL(txt,'td');log(txt,'td');touchdown(opp);return}
+    const wv={q:qb,d:nmS(opp,r.by||'DE1'),A:abbrOf(opp)};
+    txt=r.kind==='sack'?wowTxt('stripD',wv):nmS(side,r.c||'RB')+' FUMBLES. '+abbrOf(opp)+' recovers.';
+    if(r.scoop){txt=r.kind==='sack'?wowTxt('stripT',wv):nmS(side,r.c||'RB')+' FUMBLES, and '+abbrOf(opp)+' scoops it up and SCORES!';setL(txt,'td');log(txt,'td');touchdown(opp);return}
     setL(txt,'to');log(txt,'to');changePoss(opp,100-spot);return;
   }
   let ticked=false;
@@ -4089,12 +4153,17 @@ function applyResult(side,pk,dc,r){
     if(r.kind==='scr')txt=qb+' scrambles '+(y>0?'for '+y:y===0?'for no gain':'and loses '+(-y))+(r.oob?', out of bounds.':'.');
     else txt=y>=15?who+' breaks free for '+y+' yards!':y>0?who+' '+(pk==='speedopt'&&r.c==='RB'?'takes the pitch':pk==='reverse'?'on the reverse':PB[pk].run.edge?'around the edge':'up the middle')+' for '+y+(r.oob?', out of bounds.':'.'):y===0?who+' stuffed at the line.':who+' dropped for a loss of '+(-y)+'.';
     if(pk==='reverse'&&y>=15)txt='Reverse! '+txt;
+    if(r.wow){const wv={q:qb,w:who,d:nmS(opp,r.escBy||r.by||'DE1'),y,n:-y,yy:y===0?'No gain':'Gain of 1',g:y===0?'No gain':'Loss of 1'},w=r.wow;
+      const k=w==='esc'?(y>=15?'escB':y>=2?'escS':'escS0'):w==='jk'?'jk':w==='brk'?'brkR':w;
+      if(WOWT[k]&&!(w==='esc'&&y<0)){txt=wowTxt(k,wv)+(r.oob?' Out of bounds.':'')}else if(w==='esc')r.wow=null}
   }else if(r.kind==='comp'||r.kind==='inc'){
     const rc=r.target?nmS(side,r.target):'';
     if(isU){G.st.qb.att++;if(r.kind==='comp'){G.st.qb.cmp++;G.st.qb.yds+=y;if(td)G.st.qb.td++;if(r.target==='X'){G.st.wr.rec++;G.st.wr.yds+=y;if(td)G.st.wr.td++}}}
     if(r.kind==='comp'){D.pass+=y;txt=y>=20?qb+' hits '+rc+' for '+y+' yards!':qb+(pk==='rpo'?' pulls it and finds ':' finds ')+rc+' for '+y+'.';if(pk==='flea')txt='Flea flicker! '+txt}
     else txt=r.away?qb+' throws it away.':qb+' incomplete, intended for '+rc+'.';
-  }else if(r.kind==='sack'){txt=qb+' sacked by '+nmS(opp,r.by)+' for a loss of '+(-y)+'.';mo(opp,8);if(side===homeSide())SC.hype=.1;else SC.hype=1}
+    if(r.wow){const wv={q:qb,rc,d:nmS(opp,r.escBy||r.bat||'DE1'),y},w=r.wow,k=w==='esc'?(r.kind==='comp'?'escC':'escI'):w==='brk'?'brkP':w;if(WOWT[k])txt=wowTxt(k,wv)+(r.kind==='comp'&&r.oob&&w==='toe'?' Out of bounds.':'')}
+  }else if(r.kind==='sack'&&r.recOff){txt=wowTxt('stripO',{q:qb,d:nmS(opp,r.by||'DE1'),O:abbrOf(side),n:-y});mo(opp,8)}
+  else if(r.kind==='sack'){txt=qb+' sacked by '+nmS(opp,r.by)+' for a loss of '+(-y)+'.';mo(opp,8);if(side===homeSide())SC.hype=.1;else SC.hype=1}
   D.yds+=y;
   if(!ticked)tick(td||G.ball+y<=0?6:playClock(side,r));
   G.ball+=y;G.drive.y+=y;
@@ -4105,7 +4174,7 @@ function applyResult(side,pk,dc,r){
   G.togo-=y;
   if(G.togo<=0){G.down=1;G.togo=Math.min(10,100-G.ball);D.fd++;txt+=' First down.'}
   else{G.down++;if(G.down>4){txt+=' Turnover on downs.';mo(opp,20);flash('STOPPED',opp);setL(txt,'to');log(txt,'to');changePoss(opp,100-G.ball);return}}
-  setL(txt);log(txt);
+  setL(txt);log(txt,r.wow&&r.kind!=='int'?'wow':'');
 }
 function addPts(side,n){side==='u'?G.su+=n:G.sc+=n;if(!G.qp)G.qp={u:[0,0,0,0,0],c:[0,0,0,0,0],ok:G.su+G.sc===n};G.qp[side][G.ot?4:Math.min(G.q,4)-1]+=n;G.big=G.big||{u:0,c:0};G.big.u=Math.max(G.big.u,G.sc-G.su);G.big.c=Math.max(G.big.c,G.su-G.sc);try{wxScore(side,n)}catch(e){}}
 const leads=side=>side==='u'?G.su>G.sc:G.sc>G.su;
@@ -4835,6 +4904,9 @@ function stepPlay(A,dt){
   if(A.t<0&&A.pre){A.t+=dt;const rem=Math.max(.05,-A.t-.4);for(const [p,tx,ty] of A.pre){const d=Math.hypot(tx-p.x,ty-p.y);if(d>.02)moveTo(p,tx,ty,Math.max(3,d/rem),dt)}A.ball.x=P.bx;A.ball.y=P.los;A.ball.z=.3;if(A.t<0)return;for(const [p,tx,ty] of A.pre){if(Math.hypot(tx-p.x,ty-p.y)>.7){p.x=tx;p.y=ty}p.hx=p.hy=p.vx=p.vy=0}A.t=0;return}
   A.t+=dt;const t=A.t;
   if(!A.init){A.init=true;if(P.isRun)planTackle(A)}
+  if(A.lbl&&t>=A.lbl.t){const lp=SC.pl[A.lbl.k];if(lp)fxPush('label',lp.x,lp.y,A.lbl.txt);A.lbl=null}
+  if(A.jk&&t>=A.jk.t){const J=A.jk;A.jk=null;let bp=null,bd=5;for(const k in SC.pl){const p=SC.pl[k];if(!p.vis||p.team===P.side||p.k===A.tkl||p.eng)continue;const d=Math.hypot(p.x-J.x,p.y-J.y);if(d<bd){bd=d;bp=p}}
+    fxPush('label',J.x,J.y,pick(['JUKE!','MISS!','CUT!']));if(bp&&!A.lg)A.lg={p:bp,t0:t,dur:clamp(bd/6.5,.22,.5),x0:bp.x,y0:bp.y,x1:J.x-J.sd*1.3,y1:J.y+.2}}
   if(A.scoopBy&&!A.scooped&&t>=A.scoopAt){const dp=SC.pl[A.scoopBy];if(dp){A.scooped=true;A.carrier=A.scoopBy;A.holder=A.scoopBy;A.live=true;A.loose=null;A.intT=t;A.tackled=false;A.lg=null;A.tkl=null;A.brk=true;const ex=clamp(dp.x+gauss()*5,3,50),dur=Math.max(.6,Math.hypot(ex-dp.x,-4-dp.y)/8.6);A.cPath=[[t,dp.x,dp.y],[t+dur,ex,-4]];A.endT=t+dur;A.hold=1.3}}
   const chaseO=A.intT!=null&&t>=A.intT;
   if(A.res&&A.brk==null){const r=A.res;A.brk=!!((r.kind==='run'||r.kind==='comp'||r.kind==='scr')&&(P.los+(r.yds||0)>=100))||!!(r.kind==='int'&&r.six)}
@@ -4856,8 +4928,10 @@ function stepPlay(A,dt){
     if(A.user===true){const w=t>=(P.minT||.3);if(w!==A.await){A.await=w;refreshCtrl()}}
     else if(A.auto&&t>=A.auto.t){if(A.auto.scr)doScramble(A);else if(A.auto.away)throwAway(A);else if(!A.auto.sack)throwTo(A,A.auto.i)}
     // once the rush is home the sack is already decided, so the quarterback can be driven to the spot
-    if(!A.sk&&!A.thrown&&!A.scr&&(A.user===true?t>=P.tp:(A.auto&&A.auto.sack&&t>=P.tp-.3)))A.sk=sackRes(P);
-    if(!A.thrown&&!A.scr&&t>=P.ts){A.sacked=true;A.await=false;A.res=A.sk||sackRes(P);A.endT=t+.12;A.frzT=t;sackHit(A);refreshCtrl()}
+    if(P.esc&&!A.esc&&!A.sk&&!A.thrown&&!A.scr&&(A.user===true?t>=P.tp:(A.auto&&A.auto.sack&&t>=P.tp)))escStart(A);
+    if(A.esc&&!A.escDone&&t>=A.escT+.5)escGo(A);
+    if(!A.sk&&!A.thrown&&!A.scr&&!P.esc&&(A.user===true?t>=P.tp:(A.auto&&A.auto.sack&&t>=P.tp-.3)))A.sk=sackRes(P);
+    if(!A.thrown&&!A.scr&&!A.esc&&t>=P.ts){A.sacked=true;A.await=false;A.res=A.sk||sackRes(P);A.endT=t+.12;A.frzT=t;sackHit(A);refreshCtrl()}
   }
   if(A.air&&t>=A.air.t1){const a=A.air;A.air=null;if(a.snap)A.holder=a.to||ot+'.QB';else arrive(A,a)}
   for(const s of DSLOTS){const p=SC.pl[dtm+'.'+s];if(!p||!p.vis)continue;if(p.k===A.carrier&&A.cPath)continue;defMove(A,p,s,dt)}
@@ -4982,6 +5056,7 @@ function stepLine(A,dt,chaseO,car){
 function pocketQB(A,q,dt){
   const P=A.P,t=A.t,K=A.pk,b=samp(P.paths.QB,t),dtm=other(P.side);
   if(A.thrown||A.sacked){steerV(q,0,0,dt,A.sacked?70:8);q.gx=null;if(A.air&&!A.air.snap)faceTo(q,A.air.x1-q.x,A.air.y1-q.y);return}
+  if(A.esc){trackTo(q,clamp(A.escQ[0]+K.rd*2.9,1.5,51.8),A.escQ[1]+1.5,dt,60,10.5);faceTo(q,K.rd*.5,1);return}
   let tx=b[0],ty=b[1],vmax=8.8,acc=30;const set=t>=K.setT;
   if(set){
     // feel the rush: slide away from whoever is closing, climb when the edges get deep
@@ -5016,13 +5091,31 @@ function planTackle(A){
   const T=Math.max(.1,A.endT-Math.max(0,A.t));let best=null,bc=1e9;
   for(const k in SC.pl){const p=SC.pl[k];if(!p.vis||p.team===c.team)continue;
     const d=Math.max(0,Math.hypot(p.x-e[1],p.y-e[2])-.9),v=d/Math.max(.1,T-(p.eng?.3:0)),cost=v<=9.2?d+(p.eng?1.5:0):60+v;if(cost<bc){bc=cost;best=p}}
-  if(best){A.tkl=best.k;A.tklRel=Math.max(0,A.endT-Math.hypot(best.x-e[1],best.y-e[2])/6.5-.3)}
+  if(r.wow&&r.by&&(r.wow==='tfl'||r.wow==='stuff')){const f=SC.pl[other(A.P.side)+'.'+r.by];if(f&&f.vis&&Math.hypot(f.x-e[1],f.y-e[2])<7){best=f;A.lbl={k:f.k,txt:r.wow==='tfl'?pick(['SWIM MOVE!','SPIN MOVE!','RIPS THROUGH!','BLOWS IT UP!']):'STUFFED!'}}}
+  if(best){A.tkl=best.k;A.tklRel=Math.max(0,A.endT-Math.hypot(best.x-e[1],best.y-e[2])/6.5-.3);if(A.lbl)A.lbl.t=Math.max(.3,A.tklRel-.05)}
 }
 function lunge(A,p,c){const d=Math.hypot(p.x-c.x,p.y-c.y)||1;if(d<.95)return;A.lg={p,t0:A.t,dur:clamp((d-.8)/13,.08,.32),x0:p.x,y0:p.y,x1:c.x+(p.x-c.x)/d*.8,y1:c.y+(p.y-c.y)/d*.8}}
+/* the sack is on, the quarterback sidesteps and the rusher dives at air */
+function escStart(A){
+  const P=A.P,q=SC.pl[P.side+'.QB'],sk=SC.pl[other(P.side)+'.'+P.sacker],K=A.pk;
+  if(!q||!K){P.esc=null;return}
+  A.esc=true;A.escT=A.t;A.await=false;A.escQ=[q.x,q.y];
+  K.rd=sk&&Math.abs(sk.x-q.x)>.7?(sk.x<q.x?1:-1):(q.x<MID?1:-1);
+  if(sk){for(const b of A.blk||[])if(b.d===sk&&b.on){b.on=false;b.o.bk=false;sk.bk=false;A.freeO.push(b.o)}
+    sk.eng=false;sk.gx=null;const d=Math.hypot(sk.x-q.x,sk.y-q.y);if(d<=5.5)A.lg={p:sk,t0:A.t,dur:clamp(d/6.5,.22,.9),x0:sk.x,y0:sk.y,x1:q.x+K.rd*.3,y1:q.y-.2}}
+  fxPush('label',q.x,q.y,pick(['ESCAPES!','SIDESTEP!','HOUDINI!','NO SACK!']));refreshCtrl();
+}
+function escGo(A){
+  const P=A.P;A.escDone=true;if(A.thrown||A.scr||A.sacked)return;
+  let i=P.esc.mode==='throw'?escPick(P,A.t):-1;
+  if(i>=0){throwTo(A,i);if(A.res&&A.res.wow!=='bat'){A.res.wow='esc';A.res.escBy=P.sacker}}
+  else{doScramble(A,1);if(A.res)A.res.escBy=P.sacker}
+}
 function sackHit(A){
   const P=A.P,q=SC.pl[P.side+'.QB'],dtm=other(P.side);if(!q)return;
   let best=SC.pl[dtm+'.'+P.sacker],bd=best?Math.hypot(best.x-q.x,best.y-q.y):1e9;
   if(bd>3)for(const s of DSLOTS){const p=SC.pl[dtm+'.'+s];if(!p||!p.vis)continue;const d=Math.hypot(p.x-q.x,p.y-q.y);if(d<bd){bd=d;best=p}}
+  {const r=A.res;if(r&&r.strip){A.holder=null;A.loose={x:q.x+gauss()*1.2,y:q.y-.5+R()*1.4};fxPush('label',q.x,q.y,'FUMBLE!');if(r.scoop&&best){A.scoopBy=best.k;A.scoopAt=A.t+.45;A.endT=A.t+3;A.hold=.2}}}
   A.tkT=A.t;A.downK=q.k;if(best){A.tkr=best.k;if(best.eng){best.eng=false;for(const b of A.blk||[])if(b.d===best&&b.on){b.on=false;b.o.bk=false;best.bk=false;A.freeO.push(b.o)}}if(bd<5)lunge(A,best,q);fxPush('pop',(best.x+q.x)/2,(best.y+q.y)/2)}
 }
 function chase(A,p,c,sp,dt){
@@ -5110,8 +5203,9 @@ function throwTo(A,i){
   let x1=r.cx,y1=r.cy,z1=1.2;
   if(r.kind==='inc'){x1+=gauss()*1.6;y1+=ri(1,3);z1=.1}
   if(r.kind==='int'){const dp=SC.pl[other(P.side)+'.'+(r.by||'FS')];if(dp){const mx=10.5*Math.max(.1,r.tc-A.t),dd=Math.hypot(x1-dp.x,y1-dp.y);if(dd>mx){x1=dp.x+(x1-dp.x)/dd*mx;y1=dp.y+(y1-dp.y)/dd*mx}}}
+  if(r.wow==='bat'){const bp=SC.pl[other(P.side)+'.'+r.bat];if(bp){x1=bp.x;y1=bp.y+.5;fxPush('label',bp.x,bp.y,'BATTED!')}z1=2.7}
   const dist=Math.hypot(x1-qp.x,y1-qp.y);
-  A.air={x0:qp.x,y0:qp.y,z0:2,x1,y1,z1,t0:A.t,t1:r.tc,h:Math.min(11,.8+dist*.17)};
+  A.air={x0:qp.x,y0:qp.y,z0:2,x1,y1,z1,t0:A.t,t1:r.tc,h:r.tip?3.5:r.wow==='bat'?.5:Math.min(11,.8+dist*.17)};
   if(dist>22)SC.hype=Math.max(SC.hype,.75);
   refreshCtrl();
 }
@@ -5121,13 +5215,18 @@ function throwAway(A){
   A.air={x0:qp.x,y0:qp.y,z0:2,x1:qp.x<MID?-3:FW+3,y1:P.los+5,z1:.2,t0:A.t,t1:A.t+.8,h:3};
   A.endT=A.air.t1+.1;refreshCtrl();
 }
-function doScramble(A){
+function doScramble(A,esc){
   if(A.thrown||A.scr||A.sacked)return;
-  const P=A.P,q=SC.pl[P.side+'.QB'],r=scrRes(P,A.t);
+  const P=A.P,q=SC.pl[P.side+'.QB'],r=scrRes(P,A.t,esc);
   A.scr=true;A.await=false;A.res=r;A.carrier=q.k;A.holder=q.k;A.live=true;q.fo=false;
   if(r.oob&&Math.min(q.x,53.3-q.x)>9+Math.max(0,r.yds)*1.1)r.oob=false;
   const ex=r.oob?(q.x<MID?-.4:53.7):clamp(q.x+gauss()*4,2,51),ey=Math.min(104,P.los+r.yds),mx=q.x+(ex-q.x)*(r.oob?.12:.3),my=q.y+(ey-q.y)*(r.oob?.62:.72),d1=Math.max(.25,Math.hypot(mx-q.x,my-q.y)/7.6),dur=d1+Math.max(.15,Math.hypot(ex-mx,ey-my)/7.6);
-  A.cPath=[[A.t,q.x,q.y],[A.t+d1,mx,my],[A.t+dur,ex,ey]];A.endT=A.t+dur;planTackle(A);refreshCtrl();
+  A.cPath=[[A.t,q.x,q.y],[A.t+d1,mx,my],[A.t+dur,ex,ey]];A.endT=A.t+dur;
+  if(r.wow&&r.yds>=10&&!r.oob){ // open field: cut one way, then back, with a defender grabbing air
+    const sd=q.x<MID?1:-1,ys=ey-q.y,pts=[[q.x,q.y],[clamp(q.x+sd*2.4,2,51),q.y+ys*.3],[clamp(q.x-sd*.4,2,51),q.y+ys*.58],[ex,ey]];let tt=A.t;const cp=[[tt,pts[0][0],pts[0][1]]];
+    for(let k=1;k<pts.length;k++){tt+=Math.max(.2,Math.hypot(pts[k][0]-pts[k-1][0],pts[k][1]-pts[k-1][1])/7.8);cp.push([tt,pts[k][0],pts[k][1]])}
+    A.cPath=cp;A.endT=tt;A.jk={t:cp[1][0]-.12,x:pts[1][0],y:pts[1][1],sd}}
+  planTackle(A);refreshCtrl();
 }
 function stepKick(A,dt){
   A.t+=dt;const t=A.t,k=A.k,ot=A.side,dtm=other(ot),b=A.ball;
