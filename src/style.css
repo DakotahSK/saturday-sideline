@@ -151,7 +151,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--amber);outline-
 .log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;font-size:13.5px}
 .log li{display:grid;grid-template-columns:62px 1fr;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
 .log li .tg{font-family:var(--mono);font-size:11.5px;color:var(--muted);padding-top:2px}
-.log li.td{color:var(--good);font-weight:700}.log li.to{color:var(--bad);font-weight:600}.log li.k{color:var(--amber)}
+.log li.wow{color:var(--amber);font-weight:700}.log li.td{color:var(--good);font-weight:700}.log li.to{color:var(--bad);font-weight:600}.log li.k{color:var(--amber)}
 .box{display:grid;grid-template-columns:1fr auto auto;gap:6px 18px;font-size:14px;font-variant-numeric:tabular-nums}
 .box .h{font-size:11px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;font-weight:700}
 .mtrack{position:relative;height:52px;background:var(--panel2);border:1.5px solid var(--line);border-radius:8px;overflow:hidden;touch-action:manipulation;cursor:pointer;width:100%;padding:0}
