@@ -1836,7 +1836,7 @@ let WT=null;
 function watchStep(){
   if(!G||!G.watch||G.phase==='over'||SC.A)return;
   G.meter=null;if(SC.ht)htClose(true);SC.wxLeave=false;
-  if(S.turbo&&G.phase!=='coin'){autoStep();G.koAnim=null;afterCommit();return}
+  if(S.turbo&&G.phase!=='coin'){autoStep();koFlush();G.koAnim=null;afterCommit();return}
   if(G.phase==='off'){
     const pk=offAI('u');
     if(pk==='punt'||pk==='fg'){startKick('u',kickRoll('u',pk,rnd(.5,.9)));render();return}
@@ -3673,7 +3673,9 @@ const teamOf=s=>s==='u'?team(GU()):team(G.opp);
 const nmS=(side,slot)=>(G.ros[side][slot]||{name:slot}).name;
 function tag(){if(G.ot)return 'OT'+(G.ot>1?G.ot:'');return 'Q'+G.q+' '+fmtClock(G.clock)}
 function fmtClock(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
-function log(t,k=''){G.log.unshift({t,k,g:tag()});if(G.log.length>80)G.log.length=80;G.ln=(G.ln||0)+1;if(t==='Halftime.')try{htSnap()}catch(e){}}
+function koFlush(){const h=G&&G.koHold;if(!h)return;G.koHold=null;if(h.fl)flash(h.fl[0],h.fl[1]);log(h.t,h.k)}
+function koLog(t,k,fl){koFlush();G.koHold={t,k:k||'',fl:fl||null}}
+function log(t,k=''){if(G.koHold)koFlush();G.log.unshift({t,k,g:tag()});if(G.log.length>80)G.log.length=80;G.ln=(G.ln||0)+1;if(t==='Halftime.')try{htSnap()}catch(e){}}
 function tick(t){if(!G.ot)G.clock=Math.max(0,G.clock-t);G.lastRun=t>9?t-6:0}
 function newDrive(){G.drive={n:0,y:0,t0:G.clock,q0:G.q}}
 function mo(side,amt){G.mom=clamp((G.mom||0)+(side==='u'?amt:-amt),-100,100)}
@@ -3703,8 +3705,8 @@ function sitOf(side){
   const me=side==='u'?G.su:G.sc,th=side==='u'?G.sc:G.su,diff=me-th;
   const secs=G.ot?9999:G.q===4?G.clock:G.q===3?G.clock+G.qlen:9999;
   const need=diff>=0?0:diff>=-8?1:diff>=-16?2:3;
-  const per=clockBase()*6+20;
-  const urgent=!G.ot&&need>0&&secs<need*per*1.25+40;
+  const pt=clockBase()*2.6,myPoss=Math.floor(secs/(2*pt))+(G.poss===side&&secs>0?1:0);  // possessions I should still get
+  const urgent=!G.ot&&need>0&&(G.q===4||G.q===3)&&myPoss<=need;
   return {me,th,diff,secs,need,urgent,to:G.to[side],toGoal:100-G.ball,dist:100-G.ball+17};
 }
 function twoMin(side){
@@ -3713,23 +3715,50 @@ function twoMin(side){
   if(G.q===4)return diff<=0&&G.clock<=T2+(diff<=-9?60:0);
   return false;
 }
+/* leading late: how hard to bleed the clock. 0 none, 1 lean on the run, 2 full 4 minute offense. Some coaches still go for the kill. */
+function iceOf(side){
+  if(!G||G.ot||G.q!==4)return 0;const me=side==='u'?G.su:G.sc,th=side==='u'?G.sc:G.su,diff=me-th;
+  if(diff<=0)return 0;const ql=G.qlen||300;
+  if(G.clock>ql*(diff>=9?.5:diff>=4?.42:.34))return 0;
+  const ag=aggrOf(side),ik=identOf(side==='u'?GU():G.opp).k;
+  if(diff<=8&&ag>.62&&G.clock>ql*.12&&((hashS(G.possN+':'+G.down+':'+side+':'+Math.round(G.clock/20))%100)/100<(ag-.5)*.9))return 1;
+  if(diff<=3&&G.clock>ql*.2)return 1;
+  if((ik==='air'||ik==='shootout')&&diff<=8&&G.clock>ql*.15)return 1;
+  return 2;
+}
+/* where should ball carriers go: 'stop' wants the clock stopped, 'stay' wants it running */
+function oobWant(side){
+  if(!G||G.ot)return 'norm';const X=sitOf(side),ql=G.qlen||300;
+  if(G.q===4&&X.diff>0&&G.clock<ql*.45)return 'stay';
+  if(G.q===4&&(X.urgent||twoMin(side)||(X.diff<0&&G.clock<=ql*.2)))return 'stop';
+  if(G.q===2&&G.clock<=ql*.35&&G.poss===side)return 'stop';
+  return 'norm';
+}
+function oobRate(side,kind){
+  const w=oobWant(side);
+  if(w==='stay')return kind==='pass'?.01:0;
+  if(w==='stop')return kind==='pass'?.7:kind==='scr'?.6:.55;
+  return kind==='pass'?.04:kind==='scr'?.1:.06;
+}
 function tempoOf(side){
   if(side==='u'&&!G.watch)return G.tempo;
   const X=sitOf(side);
   if(X.urgent||twoMin(side))return 'hurry';
   if(!G.ot&&G.q===2&&G.clock<G.qlen*.3&&G.poss===side)return 'hurry';
-  if(!G.ot&&G.q>=4&&X.diff>0&&G.clock<G.qlen*.7)return 'milk';
+  if(iceOf(side)>=1)return 'milk';
   const ik=identOf(side==='u'?GU():G.opp).k;
   if(ik==='clock'&&X.diff>-9)return 'milk';
-  if((ik==='air'||ik==='shootout')&&!(G.q>=4&&X.diff>0)&&G.possN%2===0)return 'hurry';
+  if((ik==='air'||ik==='shootout')&&!(G.q>=4&&X.diff>0)&&G.possN%2===0&&!(X.diff<0&&!X.urgent&&G.q===4))return 'hurry';
   return 'normal';
 }
-/* kick now: in range with the clock about out, and points help */
+/* kick now: end of half, or tied / down 1-3 late. Not on the first down you reach range: use the downs and timeouts first. */
 function kickNow(side){
-  if(G.ot)return false;const X=sitOf(side);if(X.dist>52)return false;
-  const window=Math.max(6,clockBase()*1.15+4);
-  if(G.q===2&&G.clock<=window&&G.poss===side)return true;
-  if(G.q===4&&X.diff<=0&&X.diff>=-3&&G.clock<=window)return true;
+  if(G.ot)return false;const X=sitOf(side);if(X.dist>52||G.down>=4)return false;
+  if(!((G.q===2&&G.poss===side)||(G.q===4&&X.diff<=0&&X.diff>=-3)))return false;
+  const c=G.clock,B=clockBase(),to=G.to[side],longK=X.dist>46;
+  if(to>=1)return c<=(longK?9:12);
+  if(c<=Math.max(6,B*.7))return true;
+  if(G.lastRun<=0&&c<=B*1.15+4)return true;
   return false;
 }
 function playClock(side,r){
@@ -3818,7 +3847,7 @@ function runRoll(side,pk,dc){
   if(pk==='sneak')y=G.togo<=2?(R()<(dc==='goal'?.66:.82)?Math.max(G.togo,ri(1,2)):ri(-1,0)):clamp(Math.round(mean+gauss()*sd),-1,4);
   else{y=Math.round(mean+gauss()*sd);if(R()<Math.max(.01,big))y+=ri(8,38);if(R()<loss)y=-ri(1,4)}
   y=Math.max(y,-7);
-  return {kind:'run',yds:y,c,oob:!!p.edge&&y>3&&R()<((G&&!G.ot&&(G.q===2||G.q===4)&&G.clock<=150)?.45:.12)};
+  return {kind:'run',yds:y,c,oob:(!!p.edge||(y>5&&oobWant(side)==='stop'))&&y>3&&R()<oobRate(side,'run')};
 }
 function buildRun(P){
   const pl=PB[P.pk],p=pl.run,los=P.los,bx=P.bx,sp=P.spots,f=FORMS[P.form];
@@ -3872,9 +3901,9 @@ function buildRun(P){
   if(r.yds>0||P.pk==='sneak'){
     t+=Math.hypot(hole[0]-m[1],hole[1]-m[2])/7.2;if(P.pk!=='sneak'||r.yds>1)path.push([t,hole[0],hole[1]]);
     let ex=clamp(hole[0]+gauss()*2.2+(r.yds>8?ps*Math.min(6,r.yds*.12):0),1.5,51.8);
-    if(r.oob)ex=hole[0]>MID?53.7:-.4;
+    if(r.oob){ex=hole[0]>MID?53.7:-.4;if(Math.abs(ex-hole[0])>10+Math.max(0,yEnd-hole[1])*1.1){r.oob=false;ex=clamp(hole[0]+gauss()*2.2,1.5,51.8)}}
     if(P.pk==='sneak')ex=bx+gauss()*.4;
-    if(r.oob&&yEnd-hole[1]>3){const mx=hole[0]+(ex-hole[0])*.3,my=hole[1]+(yEnd-hole[1])*.72;t+=Math.max(.2,Math.hypot(mx-hole[0],my-hole[1])/8.3);path.push([t,mx,my]);t+=Math.max(.15,Math.hypot(ex-mx,yEnd-my)/8.3)}else t+=Math.max(.25,Math.hypot(ex-hole[0],yEnd-hole[1])/(P.pk==='sneak'?4:8.3));path.push([t,ex,yEnd]);
+    if(r.oob&&yEnd-hole[1]>3){const mx=hole[0]+(ex-hole[0])*.1,my=hole[1]+(yEnd-hole[1])*.62;t+=Math.max(.2,Math.hypot(mx-hole[0],my-hole[1])/8.3);path.push([t,mx,my]);t+=Math.max(.15,Math.hypot(ex-mx,yEnd-my)/8.3)}else t+=Math.max(.25,Math.hypot(ex-hole[0],yEnd-hole[1])/(P.pk==='sneak'?4:8.3));path.push([t,ex,yEnd]);
   }else{
     const ex=m[1]+(hole[0]-m[1])*.45;t+=Math.max(.35,Math.hypot(ex-m[1],yEnd-m[2])/6.5);path.push([t,ex,yEnd]);
   }
@@ -3967,7 +3996,7 @@ function throwRes(P,i,t){
     if(r.c==='screen'){const blitz=DC[P.dc]&&DC[P.dc].tp<2.4;yac=Math.max(0,-air)+Math.max(-2,Math.round(4.2*(.45+o)+(blitz?3:0)+gauss()*3));if(R()<.1+(blitz?.08:0))yac+=ri(10,40);if(R()<(blitz?.06:.13))yac=Math.max(0,-air)-ri(1,4)}
     if(P.los+air>=100)yac=0;
     const tot=Math.min(100-P.los,air+yac),ey=Math.min(104,P.los+tot+(P.los+tot>=100?3:0));
-    {const late=G&&!G.ot&&(G.q===2||G.q===4)&&G.clock<=150,edge=cp[0]<12||cp[0]>41.3,po=edge?(late?.62:.04):(late?.06:0);
+    {const edge=cp[0]<12||cp[0]>41.3,po=edge?oobRate(P.side,'pass'):oobRate(P.side,'pass')*.08;
      if(P.los+tot<100&&R()<po){const t2=Math.min(100-P.los,air+Math.round(yac*.4)),ey2=Math.min(104,P.los+t2);return {...base,kind:'comp',yds:t2,ex:cp[0]<MID?-.4:53.7,ey:ey2,tough:crowd>=1.5,oob:true}}}
     return {...base,kind:'comp',yds:tot,ex:clamp(cp[0]+gauss()*2.5,1,52.3),ey,tough:crowd>=1.5};
   }
@@ -3977,7 +4006,7 @@ function sackRes(P){const lost=R()<.05;return {kind:'sack',yds:-ri(4,9),lost,sco
 function scrRes(P,t){
   const e=effE(P.side,true);let m=3.4+e*.5+((P.dc==='c1'||P.dc==='c0')?2.5:0)+(P.dc==='prev'?2:0)-(t>P.tp?1.2:0);
   let y=Math.round(m+gauss()*3.6);if(R()<.06)y+=ri(10,35);if(P.dc==='spy')y=Math.min(y-2,6);y=Math.max(y,-3);
-  return {kind:'scr',yds:y,oob:y>4&&R()<((G&&!G.ot&&(G.q===2||G.q===4)&&G.clock<=150)?.45:.15)};
+  return {kind:'scr',yds:y,oob:y>4&&R()<oobRate(P.side,'scr')};
 }
 /* each play's designed first read gets a bump, so the QB throws what the play is built for */
 const PRI={rpo:{s:'X',b:4},sprint:{s:'Z',b:3},texas:{s:'RB',b:4.5},tescreen:{s:'TE',b:10},yankee:{s:'Z',b:3},switchv:{s:'S',b:3},flea:{s:'X',b:4},screen:{s:'RB',b:11},bubble:{s:'S',b:8},tunnel:{s:'X',b:10},stick:{s:'TE',b:3},slants:{s:'X',b:2},mesh:{s:'S',b:3},curlflat:{s:'S',b:2.5},smash:{s:'S',b:2},sail:{s:'S',b:3},boot:{s:'TE',b:2},verts:{s:'S',b:2},pashot:{s:'X',b:2},dagger:{s:'X',b:3},wheel:{s:'RB',b:4},levels:{s:'X',b:2},ycross:{s:'TE',b:4},fade:{s:'X',b:1},shallow:{s:'S',b:3},sluggo:{s:'X',b:3},hitchseam:{s:'S',b:3}};
@@ -4114,12 +4143,12 @@ function kickoff(recv,onside){
   G.poss=recv;G.possN++;G.down=1;G.togo=10;G.bx=MID;newDrive();
   const ks=other(recv);
   if(onside){const p=onside==='surprise'?.48:.2,got=R()<p,spot=ri(45,48),lx=R()<.5?ri(10,16):ri(37,43);
-    if(got){G.poss=ks;G.ball=spot;G.togo=10;G.koAnim={side:ks,type:'ko',onside:true,rec:ks,land:spot,lx};log(abbrOf(ks)+(onside==='surprise'?' catches everyone napping with a surprise onside kick and RECOVERS!':' tries the onside kick... and RECOVERS!'),'td');flash('ONSIDE RECOVERED',ks);mo(ks,26)}
-    else{G.ball=100-spot;G.koAnim={side:ks,type:'ko',onside:true,rec:recv,land:spot,lx};log(abbrOf(ks)+' tries the onside kick. '+abbrOf(recv)+' falls on it at the '+abbrOf(ks)+' '+spot+'.','k')}
+    if(got){G.poss=ks;G.ball=spot;G.togo=10;G.koAnim={side:ks,type:'ko',onside:true,rec:ks,land:spot,lx};koLog(abbrOf(ks)+(onside==='surprise'?' catches everyone napping with a surprise onside kick and RECOVERS!':' tries the onside kick... and RECOVERS!'),'td',['ONSIDE RECOVERED',ks]);mo(ks,26)}
+    else{G.ball=100-spot;G.koAnim={side:ks,type:'ko',onside:true,rec:recv,land:spot,lx};koLog(abbrOf(ks)+' tries the onside kick. '+abbrOf(recv)+' falls on it at the '+abbrOf(ks)+' '+spot+'.','k')}
     return}
-  if(!G.ot&&R()<.007){G.ball=25;G.koAnim={side:ks,type:'ko',land:ri(97,104),rtd:true,ret:100};log(abbrOf(recv)+' returns the kickoff ALL THE WAY!','td');G.poss=recv;return touchdown(recv)}
-  if(R()<.65){G.ball=25;G.koAnim={side:ks,type:'ko',land:ri(101,108),tb:true};log(abbrOf(other(recv))+' kicks off. Touchback.')}
-  else{G.ball=ri(14,44);G.koAnim={side:ks,type:'ko',land:ri(93,100),nb:G.ball,ret:G.ball};log(abbrOf(recv)+' returns the kick to the '+(G.ball<=50?'own '+G.ball:100-G.ball)+'.')}
+  if(!G.ot&&R()<.007){G.ball=25;G.koAnim={side:ks,type:'ko',land:ri(97,104),rtd:true,ret:100};koLog(abbrOf(recv)+' returns the kickoff ALL THE WAY!','td');G.poss=recv;return touchdown(recv)}
+  if(R()<.65){G.ball=25;G.koAnim={side:ks,type:'ko',land:ri(101,108),tb:true};koLog(abbrOf(other(recv))+' kicks off. Touchback.')}
+  else{G.ball=ri(14,44);G.koAnim={side:ks,type:'ko',land:ri(93,100),nb:G.ball,ret:G.ball};koLog(abbrOf(recv)+' returns the kick to the '+(G.ball<=50?'own '+G.ball:100-G.ball)+'.')}
 }
 function changePoss(next,ball){
   if(G.ot)return otNext();
@@ -4195,8 +4224,8 @@ function setPhase(){
     let call=false;
     if(G.q===4&&X.diff<0&&onD&&X.secs<Math.max(150,X.need*110))call=true;           // stop their clock to get the ball back
     if(G.q===4&&X.diff<0&&!onD&&X.urgent&&G.clock<75)call=true;                     // drive needs the time
-    if(G.q===4&&X.diff<=0&&X.diff>=-3&&!onD&&X.dist<=52&&G.clock<=clockBase()*1.15+10&&G.clock>4)call=true; // save time for the kick
-    if(G.q===2&&!onD&&G.clock<G.qlen*.2&&X.toGoal<=60)call=true;
+    if((G.q===4&&X.diff<=0&&X.diff>=-3||G.q===2)&&!onD&&X.dist<=52&&G.down<=3&&G.to[sd]>=2&&G.clock<=clockBase()+3&&G.clock>3)call=true; // buy another play before the kick, keep the last timeout
+    if(G.q===2&&!onD&&G.clock<G.qlen*.17&&X.toGoal<=60&&(G.to[sd]>=2||G.clock<=clockBase()+3))call=true;
     if(!onD&&twoMin(sd)&&(G.down>=3||G.clock<=20||(G.clock<=50&&G.to[sd]>=2)))call=true;
     if(call){G.clock=Math.min(G.qlen,G.clock+G.lastRun);G.to[sd]--;G.lastRun=0;log(abbrOf(sd)+' calls timeout. Clock stops at '+fmtClock(G.clock)+'.','k');break}
   }
@@ -4216,7 +4245,7 @@ function fourthAI(side){
     if(G.otStep===1){if(diff<-3)return 'go';if(diff<0)return inRange?((diff===-3&&toGoal<=5&&t<=2&&R()<ag*.5)?'go':'fg'):'go'}
     if(t<=1&&R()<.3)return 'go';return inRange?'fg':'go';
   }
-  if(G.q===4){
+  if(G.q===4&&(diff>=0||X.urgent)){
     const secs=X.secs;
     if(diff<0){
       if(diff>=-3){                                  // a field goal ties or wins
@@ -4258,7 +4287,7 @@ function offAI(side,allowKick=true){
   const SX=sitOf(side),tm=twoMin(side),last=!G.ot&&(G.q===2||G.q===4)&&G.clock<=8&&(G.q===2||diff<=0);
   if(last&&G.down<=4){if(toGoal<=30)return wpick({fade:6,verts:4,smash:3,corner:0,sail:2,dagger:2});if(toGoal<=68)return 'hail'}
   if(tm&&G.lastRun>0&&G.down<=2&&((G.to[side]===0&&G.clock<=70)||(G.clock<=30&&G.to[side]<=1)))return 'spike';
-  if(!G.ot&&(G.q===2||G.q===4)&&G.lastRun>0&&G.down<=3&&G.to[side]===0&&SX.dist<=50&&G.clock<=16&&G.clock>4&&(G.q===2||(diff<=0&&diff>=-3)))return 'spike';
+  if(!G.ot&&(G.q===2||G.q===4)&&G.lastRun>0&&G.down<=3&&G.to[side]===0&&SX.dist<=52&&G.clock<=clockBase()*1.15+4&&G.clock>3&&(G.q===2||(diff<=0&&diff>=-3)))return 'spike';
   const st=side==='c'?team(G.opp).style:'bal',t=G.togo,d=G.down;
   const w={iz:9,power:6,counter:5,stretch:5,option:5,draw:4,jet:4,sneak:0,toss:5,trap:5,qbdraw:3,slants:7,stick:6,screen:4,mesh:6,curlflat:6,smash:5,sail:5,boot:5,verts:4,pashot:4,dagger:5,bubble:5,wheel:3,levels:5,ycross:4,fade:2,hail:0,tunnel:3,shallow:5,sluggo:2,hitchseam:4,iso:4,gtcounter:4,fbdive:1,speedopt:3,qbpower:2,reverse:.7,rpo:5,sprint:4,texas:4,tescreen:2.5,yankee:3.5,switchv:3,flea:.5};
   if(d>=3&&t>=7){for(const k of RUNS)w[k]*=.25;w.draw+=3;w.screen+=3;w.mesh+=6;w.sail+=5;w.smash+=4;w.verts+=6;w.curlflat+=3;w.slants*=.6;w.stick*=.4;w.qbdraw+=2;w.dagger+=5;w.levels+=4;w.ycross+=6;w.bubble*=.5;w.fade*=.5;w.texas+=3;w.switchv+=3;w.sprint+=2;w.rpo*=.4;w.flea*=.5}
@@ -4270,9 +4299,18 @@ function offAI(side,allowKick=true){
   if(!G.ot&&(SX.urgent||(G.q===2&&G.clock<G.qlen*.3&&G.poss===side))){
     const big=SX.need>=2||(SX.secs<90&&SX.need>=1);
     for(const k of RUNS)w[k]*=big?.12:.35;w.draw+=2;w.sail*=1.8;w.smash*=1.4;w.mesh*=1.3;w.dagger*=1.5;w.levels*=1.3;w.verts*=big?2.4:1.6;w.ycross*=1.5;w.screen*=.6;w.bubble*=.6;w.tescreen*=.6;w.switchv*=1.4;w.flea=0;
-  }else if(!G.ot&&G.q===4&&G.clock<G.qlen*.4&&diff>0){for(const k of RUNS)w[k]*=2.5;for(const k of PASSES)w[k]*=.4}
+  }else if(iceOf(side)>0){const lv=iceOf(side),pi=autoSide(side)&&['air','shootout'].includes(identOf(side==='u'?GU():G.opp).k);
+    const long=d>=3&&t>=8;for(const k of RUNS)w[k]*=long?1.4:lv>1?(pi?2.6:3.6):(pi?1.5:2.2);for(const k of PASSES)w[k]*=long?1:lv>1?(pi?.45:.2):(pi?.8:.5);
+    w.verts*=.5;w.dagger*=.4;w.fade*=.5;w.sail*=.6;w.wheel*=.4;w.flea=0;w.hail=0;w.reverse*=.3;w.jet*=.4;w.toss*=.6;w.stretch*=.6;
+    if(lv>1){w.iz*=1.3;w.power*=1.3;w.counter*=1.2}}
   // in range, game tied or within a field goal, little time: bleed it safely, then kick
-  if(!G.ot&&G.q===4&&diff<=0&&diff>=-3&&SX.dist<=44&&G.clock<70){for(const k of PASSES)w[k]*=.15;w.iz*=2.5;w.power*=2;w.sneak+=4;w.stretch*=.3;w.toss*=.3;w.jet*=.3}
+  // in range, tied or down a field goal or less, or end of half: get closer with the clock and timeouts in mind, kick later
+  if(!G.ot&&SX.dist<=60&&G.down<=3&&((G.q===4&&diff<=0&&diff>=-3)||(G.q===2&&G.clock<=G.qlen*.3))&&G.clock<=G.qlen*.3){
+    const to=G.to[side],B=clockBase(),QP=['slants','stick','curlflat','smash','sail','levels','mesh','shallow','bubble'];
+    if(G.clock<=B+3){for(const k of RUNS)w[k]*=.08;for(const k of QP)w[k]*=2.2;w.verts*=1.4;w.screen*=.3;w.tescreen*=.3;w.draw*=.2;w.flea=0}
+    else if(to===0){for(const k of PASSES)w[k]*=.15;w.iz*=2.5;w.power*=2;w.sneak+=4;w.stretch*=.3;w.toss*=.3;w.jet*=.3}
+    else if(to===1){for(const k of RUNS)w[k]*=.5;for(const k of QP)w[k]*=1.7;w.screen*=.5;w.flea=0}
+  }
   if(tm){for(const k of RUNS)w[k]*=.06;if(G.clock>70&&G.to[side]>=2)w.draw=3;w.curlflat*=2.2;w.smash*=1.9;w.sail*=2.2;w.stick*=1.2;w.dagger*=1.5;w.levels*=1.2;w.verts*=1.5;w.wheel*=1.8;w.fade*=1.3;w.mesh*=.7;w.ycross*=.7;w.slants*=.7;w.screen*=.35;w.bubble*=.8;w.tescreen*=.35;w.flea=0;w.rpo*=.5;w.sprint*=1.3;
     if(toGoal>40&&G.clock<=25){w.verts*=2.2;w.dagger*=1.6;w.sail*=1.5;w.curlflat*=.5;w.stick*=.4}}
   w.hail=0;
@@ -4339,8 +4377,8 @@ function autoStep(){
   if(G.phase==='def'){const pk=G.pend||offAI('c',false),dc=defAI('u');return commitPlay('c',pk,dc,quickPlay('c',pk,dc))}
   if(G.phase==='live')setPhase();
 }
-function simDrive(){const n=G.possN;let i=0;while(G.phase!=='over'&&i++<200){autoStep();if(G.possN!==n&&G.phase!=='pat')break}G.koAnim=null}
-function simToEnd(){let i=0;while(G.phase!=='over'&&i++<3000)autoStep();G.koAnim=null}
+function simDrive(){const n=G.possN;let i=0;while(G.phase!=='over'&&i++<200){autoStep();if(G.possN!==n&&G.phase!=='pat')break}koFlush();G.koAnim=null}
+function simToEnd(){let i=0;while(G.phase!=='over'&&i++<3000)autoStep();koFlush();G.koAnim=null}
 function coordDrive(){
   const s0=G.sc,y0=G.box.c.yds,l0=G.log.length;let i=0,plays=0;
   while(G.phase!=='over'&&i++<300){
@@ -5053,7 +5091,7 @@ function arrive(A,a){
   const r=A.res,P=A.P,ot=P.side,dtm=other(ot);
   if(r.kind==='comp'){
     A.carrier=ot+'.'+r.target;A.holder=A.carrier;A.live=true;A.cAt=A.t;{const cp=SC.pl[A.carrier];if(cp)fxPush('catch',cp.x,cp.y)}
-    const mx=a.x1+(r.ex-a.x1)*.3,my=a.y1+(r.ey-a.y1)*.72,d1=Math.max(.2,Math.hypot(mx-a.x1,my-a.y1)/8.6),d2=Math.max(.15,Math.hypot(r.ex-mx,r.ey-my)/8.6),dur=d1+d2;A.cPath=[[A.t,a.x1,a.y1],[A.t+d1,mx,my],[A.t+dur,r.ex,r.ey]];A.endT=A.t+dur;
+    const mx=a.x1+(r.ex-a.x1)*(r.oob?.15:.3),my=a.y1+(r.ey-a.y1)*(r.oob?.6:.72),d1=Math.max(.2,Math.hypot(mx-a.x1,my-a.y1)/8.6),d2=Math.max(.15,Math.hypot(r.ex-mx,r.ey-my)/8.6),dur=d1+d2;A.cPath=[[A.t,a.x1,a.y1],[A.t+d1,mx,my],[A.t+dur,r.ex,r.ey]];A.endT=A.t+dur;
     if(P.los+r.yds>=100||r.yds>=20)A.hold=1.2;
     planTackle(A);
   }else if(r.kind==='int'){
@@ -5087,7 +5125,8 @@ function doScramble(A){
   if(A.thrown||A.scr||A.sacked)return;
   const P=A.P,q=SC.pl[P.side+'.QB'],r=scrRes(P,A.t);
   A.scr=true;A.await=false;A.res=r;A.carrier=q.k;A.holder=q.k;A.live=true;q.fo=false;
-  const ex=r.oob?(q.x<MID?-.4:53.7):clamp(q.x+gauss()*4,2,51),ey=Math.min(104,P.los+r.yds),mx=q.x+(ex-q.x)*.3,my=q.y+(ey-q.y)*.72,d1=Math.max(.25,Math.hypot(mx-q.x,my-q.y)/7.6),dur=d1+Math.max(.15,Math.hypot(ex-mx,ey-my)/7.6);
+  if(r.oob&&Math.min(q.x,53.3-q.x)>9+Math.max(0,r.yds)*1.1)r.oob=false;
+  const ex=r.oob?(q.x<MID?-.4:53.7):clamp(q.x+gauss()*4,2,51),ey=Math.min(104,P.los+r.yds),mx=q.x+(ex-q.x)*(r.oob?.12:.3),my=q.y+(ey-q.y)*(r.oob?.62:.72),d1=Math.max(.25,Math.hypot(mx-q.x,my-q.y)/7.6),dur=d1+Math.max(.15,Math.hypot(ex-mx,ey-my)/7.6);
   A.cPath=[[A.t,q.x,q.y],[A.t+d1,mx,my],[A.t+dur,ex,ey]];A.endT=A.t+dur;planTackle(A);refreshCtrl();
 }
 function stepKick(A,dt){
@@ -5116,7 +5155,7 @@ function stepKick(A,dt){
     if(live){if(!done&&!A.fair)moveTo(ret,A.retEnd[0],A.retEnd[1],A.brk?Math.max(8.4,Math.hypot(A.retEnd[0]-ret.x,A.retEnd[1]-ret.y)/Math.max(.2,A.endT-t)):Math.max(4.5,Math.min(9.5,Math.hypot(A.retEnd[0]-ret.x,A.retEnd[1]-ret.y)/Math.max(.15,A.endT-t))),dt);rankChasers(A,ret);b.x=ret.x+.3;b.y=ret.y;b.z=1.1}
     else if(t>A.air.t1&&!A.retEnd){b.z=Math.max(.15,b.z-dt*3);b.y=Math.min(b.y+dt*3,108)}
   }
-  if(t>=A.endT+A.hold){SC.A=null;if(k.type==='ko'){render();if(G&&G.watch)watchSchedule();return}applyKick(A.side,k);setPhase();afterCommit()}
+  if(t>=A.endT+A.hold){SC.A=null;if(k.type==='ko'){koFlush();render();if(G&&G.watch)watchSchedule();return}applyKick(A.side,k);setPhase();afterCommit()}
 }
 function finishPlay(A){
   if(A.fin)return;A.fin=true;SC.A=null;try{audWhistle()}catch(e){}
@@ -7074,9 +7113,9 @@ function act(a,d){
     case 'wauto':G.auto=!G.auto;clearTimeout(WT);break;
     case 'wstep':watchStep();return;
     case 'wdrive':simDrive();wxSkipped();afterCommit();return;
-    case 'wq':{const q=G.q,ot=G.ot;let i=0;while(G.phase!=='over'&&G.q===q&&G.ot===ot&&i++<600)autoStep();G.koAnim=null;wxSkipped();afterCommit();return}
+    case 'wq':{const q=G.q,ot=G.ot;let i=0;while(G.phase!=='over'&&G.q===q&&G.ot===ot&&i++<600)autoStep();koFlush();G.koAnim=null;wxSkipped();afterCommit();return}
     case 'wend':simToEnd();wxSkipped();afterCommit();return;
-    case 'wscore':{const t=G.su+G.sc;let i=0;while(G.phase!=='over'&&i++<1500&&(G.su+G.sc===t||G.phase==='pat'||G.phase==='patk'||G.pat2))autoStep();G.koAnim=null;wxSkipped();afterCommit();return}
+    case 'wscore':{const t=G.su+G.sc;let i=0;while(G.phase!=='over'&&i++<1500&&(G.su+G.sc===t||G.phase==='pat'||G.phase==='patk'||G.pat2))autoStep();koFlush();G.koAnim=null;wxSkipped();afterCommit();return}
     case 'wspd':{clearTimeout(WT);SC.wxLeave=false;if(d.s==='pause')G.auto=false;else{G.auto=true;S.fast=d.s!=='1';S.turbo=d.s==='max';if(SC.A)SC.A.spd=S.fast?1.7:1;if(S.turbo&&SC.A&&!SC.A.await){let i=0;while(SC.A&&i++<8)skipAnimForce(SC.A)}}break}
     case 'wexit':{if(!G.watch)break;if(d.no){SC.wxLeave=false;break}if(!d.sure&&G.phase!=='over'){SC.wxLeave=true;break}SC.wxLeave=false;clearTimeout(WT);if(G.phase!=='over')simToEnd();if(G.mine)finishUserGame();else finishWatch();window.scrollTo(0,0);break}
     case 'wfinish':finishWatch();window.scrollTo(0,0);break;
