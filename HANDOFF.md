@@ -51,6 +51,11 @@ Known leftovers and polish ideas (not done):
 
 Feature ideas he wants to keep are in `IDEAS.md`. Do not build any without asking.
 
+## Update 2026-12-18 (version 97)
+- Clock management (branch `clock`, test `clock_t`): `kickNow` waits for the last seconds or 4th down and uses timeouts; `sitOf` judges urgency by possessions left vs scores needed; 4-minute offense via `iceOf` (milk, run-heavy, aggressive coaches still throw sometimes); situational out of bounds via `oobWant`/`oobRate`; runners go north and south first. Kickoff and onside log lines are held in `G.koHold` and written by `koFlush()` when the kick lands.
+- Highlight plays (branch `wow`, test `wow_t`): sack escapes (`escRes`, QB mobility `qbMob`), scramble jukes, DL tackles for loss and stuffs, strip sacks, batted passes, broken tackles and toe-tap catches. Log kind `wow`, fan chat pools `esc`, `dl`, `bat`, `jk`. Known gap: highlights are hard to see on screen at the normal camera distance (no zoom or replay yet, no spin or swim pose). Sack rate is now about 3.8 to 4.2%.
+- Publishing from a new container: `./build.sh` writes `dist/index.html` (the exact served page, with the claude.ai document wrapper). Publish it with the claude-artifacts `publish_files` tool as `index.html` on slug `a7ddf4b7-3923-4be3-9f0b-660e23058822` (base_version from `get_artifact`). The old `Artifact` tool may not exist.
+
 ## Starter prompt for a new chat
 
 > I'm continuing my Saturday Sideline game. The code is in my GitHub repo DakotahSK/saturday-sideline. Attach it, read HANDOFF.md in the repo, then pick up the next unfinished item. My game is at https://claude.ai/artifact/MjH8uh9Q7zihqKJGq7rEPB.
