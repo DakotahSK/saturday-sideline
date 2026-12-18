@@ -4300,7 +4300,7 @@ function offAI(side,allowKick=true){
     const big=SX.need>=2||(SX.secs<90&&SX.need>=1);
     for(const k of RUNS)w[k]*=big?.12:.35;w.draw+=2;w.sail*=1.8;w.smash*=1.4;w.mesh*=1.3;w.dagger*=1.5;w.levels*=1.3;w.verts*=big?2.4:1.6;w.ycross*=1.5;w.screen*=.6;w.bubble*=.6;w.tescreen*=.6;w.switchv*=1.4;w.flea=0;
   }else if(iceOf(side)>0){const lv=iceOf(side),pi=autoSide(side)&&['air','shootout'].includes(identOf(side==='u'?GU():G.opp).k);
-    const long=d>=3&&t>=8;for(const k of RUNS)w[k]*=long?1.4:lv>1?(pi?2.6:3.6):(pi?1.5:2.2);for(const k of PASSES)w[k]*=long?1:lv>1?(pi?.45:.2):(pi?.8:.5);
+    const long=d>=3&&t>=8;for(const k of RUNS)w[k]*=long?1.4:lv>1?(pi?3.2:3.6):(pi?2.4:2.2);for(const k of PASSES)w[k]*=long?1:lv>1?(pi?.3:.2):(pi?.45:.5);
     w.verts*=.5;w.dagger*=.4;w.fade*=.5;w.sail*=.6;w.wheel*=.4;w.flea=0;w.hail=0;w.reverse*=.3;w.jet*=.4;w.toss*=.6;w.stretch*=.6;
     if(lv>1){w.iz*=1.3;w.power*=1.3;w.counter*=1.2}}
   // in range, game tied or within a field goal, little time: bleed it safely, then kick
